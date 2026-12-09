@@ -18,8 +18,8 @@ from difflib import SequenceMatcher
 
 from .sap_client import ProductClient, ProductSummary
 
-DESCRIPTION_THRESHOLD = 0.6
-GROUP_THRESHOLD = 0.4
+DESCRIPTION_THRESHOLD = 0.7
+GROUP_THRESHOLD = 0.5
 MAX_DESCRIPTION_HITS = 5
 
 _TR_FOLD = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")

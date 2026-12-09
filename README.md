@@ -93,6 +93,33 @@ LLM_PROVIDER=anthropic mm01-agent           # 🚧 Claude ile serbest sohbet (sa
 mm01-agent --live-sap                       # 🚧 gerçek S/4HANA
 ```
 
+## Web arayüzü
+
+SAP Fiori / BTP düzeninde (shell bar, nesne sayfası, sağda asistan paneli) turuncu temalı bir
+arayüz. Sayfada demo notu, dil modeli bilgisi, intent / PRD bağlantıları, KPI'lar, canlı bağlantı
+gereksinimleri ve 6 test senaryosu ("Asistana gönder" düğmesiyle) bulunur.
+
+**Kurulum gerektirmeden, her bilgisayardan:** [`web/mm01-poc.html`](web/mm01-poc.html) tek bir
+dosyadır. Tarayıcıda açmanız yeterli; ajan tamamen tarayıcıda çalışır (sunucu, Python veya API
+anahtarı gerekmez). Bu dosya herhangi bir statik barındırmaya da konabilir.
+
+**Kendi bilgisayarınızda, Python ajanıyla:**
+
+```bash
+mm01-web          # http://127.0.0.1:8765 adresini tarayıcıda açar
+```
+
+Bu modda tarayıcı yerel Python ajanıyla konuşur. İleride canlı SAP ve LLM bağlantıları bu mod
+üzerinden açılacak (🚧 geliştirme aşamasında: `mm01-web --live-sap`, `LLM_PROVIDER=...`).
+
+Sayfa `src/mm01_agent/static/index.html` (arayüz) ve `src/mm01_agent/static/engine.js`
+(tarayıcı motoru) dosyalarından üretilir: `python scripts/build_web.py`. Malzeme türü matrisi ve
+doğrulama kuralları Python'daki tek kaynaktan sayfaya aktarılır; CI, sayfanın güncel olduğunu ve
+tarayıcı motorunun 6 senaryoda Python ajanıyla aynı davrandığını kontrol eder.
+
+Bilgiler "Alan: değer" satırları halinde toplu yapıştırılabilir (ör. `Malzeme türü: FERT`).
+Hatalı değerlerin hepsi tek mesajda, tek tek listelenir.
+
 ## Test
 
 ```bash

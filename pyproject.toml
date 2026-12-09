@@ -19,6 +19,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 mm01-agent = "mm01_agent.cli:main"
+mm01-web = "mm01_agent.web:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mm01_agent"]

@@ -27,5 +27,10 @@ jobs:
         run: ruff check .
       - name: Material type matrix doc is up to date
         run: python scripts/gen_matrix_doc.py --check
+      - name: Standalone web page is up to date
+        run: python scripts/build_web.py --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Tests
         run: pytest -q

@@ -9,9 +9,11 @@ Instead of understanding free text it asks one field at a time.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from . import material_types as mt
+from .duplicates import fold
 from .i18n import detect_language
 from .llm import LLMResponse
 
@@ -82,11 +84,48 @@ T = {
               "Tekrar denemek için 'tekrar', bir alanı düzeltmek için alan anahtarını yazın.",
         "EN": "The material could not be created: {error}\nType 'retry', or the key of a field to fix.",
     },
+    "block_errors": {"TR": "Girdiğiniz bilgilerde {n} hata var:",
+                     "EN": "There are {n} problems in what you entered:"},
+    "empty_value": {"TR": "zorunlu alan boş", "EN": "required field is empty"},
+    "ignored": {
+        "TR": "Not: '{label}' malzeme ana verisinde değil, satın alma siparişinde tutulur. "
+              "Bu alan kaydedilmedi.",
+        "EN": "Note: '{label}' belongs to the purchase order, not the material master, "
+              "so it was not stored.",
+    },
+    "not_for_type": {"TR": "Not: '{label}' alanı {type} türü için kullanılmıyor ve çıkarıldı.",
+                     "EN": "Note: '{label}' is not used for type {type} and was removed."},
     "done": {
         "TR": "Bu oturum tamamlandı. Yeni bir malzeme için programı yeniden başlatın.",
         "EN": "This session is complete. Restart the program for another material.",
     },
 }
+
+
+_ALIASES = {fold(a): k for k, aliases in mt.FIELD_ALIASES.items() for a in aliases}
+_ALIASES.update({fold(k.replace("_", " ")): k for k in mt.FIELDS})
+_IGNORED = {fold(a) for a in mt.IGNORED_ALIASES}
+_LINE = re.compile(r"^\s*([^:\n]{2,40}?)\s*:\s*(.*)$")
+_EMPTY = re.compile(r"^\((boş|bos|empty)\)$", re.IGNORECASE)
+
+
+def parse_block(text: str) -> tuple[list[tuple[str, str]], list[str]] | None:
+    """Read "Label: value" lines (e.g. a pasted test scenario). None if there are none."""
+    pairs: list[tuple[str, str]] = []
+    ignored: list[str] = []
+    for line in text.splitlines():
+        m = _LINE.match(line)
+        if not m:
+            continue
+        label = fold(m.group(1))
+        value = m.group(2).split("←")[0].strip()
+        if _EMPTY.match(value):
+            value = ""
+        if label in _ALIASES:
+            pairs.append((_ALIASES[label], value))
+        elif label in _IGNORED:
+            ignored.append(m.group(1).strip())
+    return (pairs, ignored) if pairs or ignored else None
 
 
 class OfflineGuidedBackend:
@@ -130,6 +169,36 @@ class OfflineGuidedBackend:
             return self._say(self._t("ask_typical", label=label, hint=hint, typical=typical))
         return self._say(self._t("ask", label=label, hint=hint))
 
+    def _apply_block(self, pairs: list[tuple[str, str]], ignored: list[str]) -> str:
+        notes = [self._t("ignored", label=label) for label in ignored]
+        errors = []
+        for key, raw in pairs:
+            label, _ = self._field_info(key)
+            value = mt.normalise(key, raw)
+            if not value:
+                errors.append(f"{label}: {self._t('empty_value')}")
+                self.draft.pop(key, None)
+                continue
+            error = mt.FIELDS[key].validator(value)
+            if error:
+                errors.append(f"{label}: '{raw}' — {error}")
+                self.draft.pop(key, None)
+            else:
+                self.draft[key] = value
+        mtype = mt.MATERIAL_TYPES.get(self.draft.get("material_type", ""))
+        if mtype:
+            allowed = set(mtype.mandatory) | set(mtype.optional)
+            for key in [k for k in self.draft if k not in allowed]:
+                notes.append(self._t("not_for_type", label=self._field_info(key)[0], type=mtype.code))
+                del self.draft[key]
+        parts = []
+        if errors:
+            parts.append("\n".join([self._t("block_errors", n=len(errors)),
+                                    *(f"{i}. {e}" for i, e in enumerate(errors, 1))]))
+        if notes:
+            parts.append("\n".join(notes))
+        return "\n\n".join(parts)
+
     def _next_question(self, prefix: str = "") -> LLMResponse:
         while self.queue and self.queue[0] in self.draft:
             self.queue.pop(0)
@@ -142,6 +211,7 @@ class OfflineGuidedBackend:
 
     def _after_queue(self, prefix: str) -> LLMResponse:
         if self.stage == "basic":
+            self._prefix = prefix
             return self._tool("search_duplicates", description=self.draft["description"],
                               material_type=self.draft["material_type"],
                               material_group=self.draft["material_group"])
@@ -186,10 +256,20 @@ class OfflineGuidedBackend:
 
     def _on_user(self, text: str) -> LLMResponse:
         answer = text.lower()
+        block = parse_block(text) if self.stage in ("start", "basic", "mandatory", "optional",
+                                                    "fix") else None
         if self.stage == "start":
             self.stage = "basic"
             self.queue = list(mt.BASIC_FIELDS)
-            return self._next_question(self._t("welcome"))
+            intro = self._apply_block(*block) if block else ""
+            return self._next_question("\n\n".join(p for p in (self._t("welcome"), intro) if p))
+        if block:
+            intro = self._apply_block(*block)
+            if self.stage == "fix":
+                self.stage = "mandatory"
+            if self.stage == "optional":
+                self.queue = [k for k in self.queue if k not in self.draft]
+            return self._next_question(intro)
 
         if self.stage in ("basic", "mandatory", "fix") and self.current:
             error = self._accept(self.current, text)
@@ -254,14 +334,17 @@ class OfflineGuidedBackend:
     def _on_tool_result(self, result: dict[str, Any]) -> LLMResponse:
         stage = self.stage
         if stage == "await:search_duplicates":
+            prefix, self._prefix = self._prefix, ""
             if result["_is_error"]:
                 self.stage = "dup_error"
                 return self._say(self._t("dup_error", error=result.get("error", "")))
             if result["duplicates_found"] == 0:
+                self._prefix = prefix
                 return self._tool("record_duplicate_decision", decision="proceed")
             self.stage = "duplicates"
             self.candidates = result["candidates"]
-            lines = [self._t("dups"), ""]
+            lines = [prefix, ""] if prefix else []
+            lines += [self._t("dups"), ""]
             lines += [self._t("dup_line", i=i, **c) for i, c in enumerate(self.candidates, 1)]
             return self._say("\n".join([*lines, "", self._t("dup_question")]))
 
@@ -273,8 +356,8 @@ class OfflineGuidedBackend:
             if decision == "cancel":
                 self.stage = "done"
                 return self._say(self._t("cancelled"))
-            prefix = self._t("no_dups") if not self.candidates and decision == "proceed" else ""
-            self._prefix = prefix
+            no_dups = self._t("no_dups") if not self.candidates and decision == "proceed" else ""
+            self._prefix = "\n\n".join(p for p in (self._prefix, no_dups) if p)
             return self._tool("get_material_type_fields", material_type=self.draft["material_type"],
                               language=self.language)
 
@@ -284,7 +367,8 @@ class OfflineGuidedBackend:
             self.queue = [f["key"] for f in result["mandatory"]]
             if "description_language" not in self.draft:
                 self.draft["description_language"] = self.language or "TR"
-            return self._next_question(self._prefix)
+            prefix, self._prefix = self._prefix, ""
+            return self._next_question(prefix)
 
         if stage == "await:create_material":
             if result["_is_error"]:

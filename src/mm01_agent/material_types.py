@@ -22,23 +22,34 @@ Validator = Callable[[str], str | None]
 """Takes a normalised string value, returns an error message (EN) or None."""
 
 
+# Every validator carries a ``rule`` attribute: plain data describing it, so the
+# browser-only PoC page (static/index.html) applies exactly the same checks.
+
+
+def _with_rule(fn: Validator, **rule: Any) -> Validator:
+    fn.rule = rule  # type: ignore[attr-defined]
+    return fn
+
+
 def _regex(pattern: str, message: str) -> Validator:
     compiled = re.compile(pattern)
 
     def check(value: str) -> str | None:
         return None if compiled.fullmatch(value) else message
 
-    return check
+    return _with_rule(check, kind="regex", pattern=pattern, message=message)
 
 
 def _one_of(values: set[str], message: str) -> Validator:
+    full = f"{message} Allowed: {', '.join(sorted(values))}."
+
     def check(value: str) -> str | None:
-        return None if value in values else f"{message} Allowed: {', '.join(sorted(values))}."
+        return None if value in values else full
 
-    return check
+    return _with_rule(check, kind="enum", values=sorted(values), message=full)
 
 
-def _positive_decimal(value: str) -> str | None:
+def _positive_decimal(value: str) -> str | None:  # rule: decimal
     try:
         number = Decimal(value.replace(",", "."))
     except InvalidOperation:
@@ -63,6 +74,10 @@ def _ean(value: str) -> str | None:
     return None
 
 
+_with_rule(_positive_decimal, kind="decimal")
+_with_rule(_non_negative_int, kind="int")
+_with_rule(_ean, kind="ean")
+
 # Description: SAP short text is 40 chars. Letters (incl. Turkish), digits,
 # space and hyphen only, as defined in the original material-type-fields skill.
 _DESCRIPTION_RE = re.compile(r"[0-9A-Za-zÇĞİÖŞÜçğıöşü \-]{1,40}")
@@ -76,6 +91,9 @@ def _description(value: str) -> str | None:
     if not _DESCRIPTION_RE.fullmatch(value):
         return "Description may only contain letters, digits, spaces and hyphens."
     return None
+
+
+_with_rule(_description, kind="description", pattern=_DESCRIPTION_RE.pattern)
 
 
 UNITS_OF_MEASURE = {
@@ -188,6 +206,47 @@ FIELDS: dict[str, FieldDef] = {
                  _regex(r"[A-Z0-9_\-]{1,40}", "Material number: up to 40 letters/digits."),
                  "A_Product.Product", "leave empty for internal number assignment"),
     ]
+}
+
+# Labels a user may type in "label: value" lines (compared case- and accent-insensitively).
+FIELD_ALIASES: dict[str, tuple[str, ...]] = {
+    "material_type": ("malzeme türü", "malzeme turu", "material type", "tür", "type"),
+    "material_group": ("mal grubu", "malzeme grubu", "material group", "product group"),
+    "description": ("açıklama", "aciklama", "kısa metin", "malzeme kısa metni", "description",
+                    "material description", "short text"),
+    "description_language": ("açıklama dili", "dil", "description language", "language"),
+    "base_unit": ("temel ölçü birimi", "temel olcu birimi", "ölçü birimi", "base unit",
+                  "base unit of measure", "unit"),
+    "industry_sector": ("endüstri sektörü", "endustri sektoru", "sektör", "industry sector",
+                        "industry"),
+    "plant": ("üretim yeri", "uretim yeri", "tesis", "plant"),
+    "mrp_type": ("mrp tipi", "mrp type"),
+    "procurement_type": ("temin tipi", "tedarik tipi", "procurement type"),
+    "purchasing_group": ("satın alma grubu", "satinalma grubu", "satin alma grubu",
+                         "purchasing group"),
+    "valuation_class": ("değerleme sınıfı", "degerleme sinifi", "valuation class"),
+    "sales_organization": ("satış organizasyonu", "satis organizasyonu", "sales organization",
+                           "sales org"),
+    "distribution_channel": ("dağıtım kanalı", "dagitim kanali", "distribution channel"),
+    "gross_weight": ("brüt ağırlık", "brut agirlik", "gross weight"),
+    "net_weight": ("net ağırlık", "net agirlik", "net weight"),
+    "volume": ("hacim", "volume"),
+    "ean": ("ean", "barkod", "ean/barkod", "barcode", "gtin"),
+    "manufacturer_part_number": ("üretici parça no", "uretici parca no", "manufacturer part number"),
+    "storage_conditions": ("depolama koşulu", "depolama kosulu", "storage conditions"),
+    "planned_delivery_days": ("planlı teslim süresi", "planli teslim suresi", "planned delivery time"),
+    "in_house_production_days": ("üretim süresi", "uretim suresi", "in-house production time"),
+    "lot_size": ("parti büyüklüğü", "parti buyuklugu", "lot size", "lot sizing procedure"),
+    "sales_unit": ("satış ölçü birimi", "satis olcu birimi", "sales unit"),
+    "min_order_quantity": ("minimum sipariş miktarı", "minimum siparis miktari",
+                           "minimum order quantity", "moq"),
+    "delivery_plant": ("teslimat üretim yeri", "delivering plant", "delivery plant"),
+    "material_number": ("malzeme numarası", "malzeme numarasi", "malzeme no", "material number"),
+}
+# Labels from older specs that are recognised but deliberately not stored.
+IGNORED_ALIASES: dict[str, str] = {
+    "hesap atama kategorisi": "account_assignment_category",
+    "account assignment category": "account_assignment_category",
 }
 
 # Fields every type needs before duplicate check (GER-01 / M1).
@@ -346,6 +405,26 @@ def validate(draft: Mapping[str, Any]) -> ValidationResult:
                 del result.values[key]
                 break
     return result
+
+
+def export_for_browser() -> dict[str, Any]:
+    """The matrix and validation rules as plain data for the browser-only page."""
+    return {
+        "basic_fields": list(BASIC_FIELDS),
+        "aliases": {k: list(v) for k, v in FIELD_ALIASES.items()},
+        "ignored_aliases": IGNORED_ALIASES,
+        "fields": {
+            k: {"label_tr": f.label_tr, "label_en": f.label_en, "hint": f.hint,
+                "normalise": f.normalise, "requires": list(f.requires),
+                "rule": f.validator.rule}  # type: ignore[attr-defined]
+            for k, f in FIELDS.items()
+        },
+        "types": {
+            c: {"name_tr": t.name_tr, "name_en": t.name_en, "mandatory": list(t.mandatory),
+                "optional": list(t.optional), "typical_valuation_class": t.typical_valuation_class}
+            for c, t in MATERIAL_TYPES.items()
+        },
+    }
 
 
 def field_guide(material_type: str, language: str = "EN") -> dict[str, Any]:

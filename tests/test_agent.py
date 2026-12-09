@@ -70,7 +70,7 @@ def test_happy_path_creates_material_and_logs_all_milestones(sap):
 
     # "Santrifüj Pompa 5kW" is in the same type and group and looks alike
     assert results["search"]["duplicates_found"] == 1
-    assert results["search"]["candidates"][0]["match_reason"] == "description_similar"
+    assert results["search"]["candidates"][0]["match_reason"] == "same_type_and_group"
     number = results["create"]["material_number"]
     assert results["create"]["status"] == "created"
     assert number in reply  # code appends the number when the model forgets it

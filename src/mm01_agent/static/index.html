@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malzeme Ana Verisi Oluşturma · MM01 Agent</title>
+<style>
+  /* SAP Fiori / BTP style layout (shell bar, object page, assistant side panel)
+     with a warm orange theme. All colours are variables, so the theme can be
+     adjusted in one place. */
+  :root {
+    --brand: #D04A02;          /* orange */
+    --brand-dark: #A43E04;
+    --brand-tint: #FDEEE6;
+    --tangerine: #EB8C00;
+    --rose: #DB536A;
+    --ink: #2D2D2D;
+    --ink-2: #464646;
+    --muted: #6B6B6B;
+    --line: #DEDEDE;
+    --bg: #F5F5F3;
+    --card: #FFFFFF;
+    --positive: #2B7D2B;
+    --positive-tint: #EAF5EA;
+    --negative: #C0261E;
+    --negative-tint: #FCECEA;
+    --shell-h: 48px;
+    --radius: 8px;
+    --font: "72", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+    --font-head: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.45 var(--font); color: var(--ink); background: var(--bg); }
+  button { font: inherit; cursor: pointer; }
+
+  /* ---- Shell bar ---------------------------------------------------- */
+  .shell {
+    height: var(--shell-h); background: var(--ink); color: #fff;
+    display: flex; align-items: center; gap: 14px; padding: 0 16px;
+    border-bottom: 3px solid var(--brand);
+  }
+  .shell .mark { width: 22px; height: 22px; background: var(--brand); border-radius: 2px;
+    box-shadow: 7px 7px 0 0 var(--tangerine); margin-right: 8px; }
+  .shell .title { font-weight: 700; letter-spacing: .2px; }
+  .shell .sub { color: #C9C9C9; font-size: 13px; }
+  .shell .spacer { flex: 1; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+    text-transform: uppercase; letter-spacing: .4px; }
+  .tag.poc { background: var(--brand); color: #fff; }
+  .tag.dev { background: var(--tangerine); color: #fff; }
+  .shell-btn { background: transparent; color: #fff; border: 1px solid #6B6B6B;
+    border-radius: 4px; padding: 5px 12px; }
+  .shell-btn:hover { border-color: var(--brand); color: #FFD2BC; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: #5A5A5A;
+    display: grid; place-items: center; font-size: 13px; }
+
+  /* ---- Layout ------------------------------------------------------- */
+  .app { display: grid; grid-template-columns: 1fr 420px; height: calc(100% - var(--shell-h)); }
+  .page { overflow: auto; }
+  .assistant { border-left: 1px solid var(--line); background: var(--card);
+    display: flex; flex-direction: column; min-height: 0; }
+
+  /* ---- Object page header ------------------------------------------- */
+  .op-header { background: var(--card); padding: 18px 28px 0; border-bottom: 1px solid var(--line); }
+  .breadcrumb { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .breadcrumb b { color: var(--brand); font-weight: 400; }
+  .op-title { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .op-title h1 { font: 400 26px/1.2 var(--font-head); margin: 0; }
+  .status { font-weight: 700; font-size: 13px; }
+  .status.draft { color: var(--tangerine); }
+  .status.done { color: var(--positive); }
+  .status.cancel { color: var(--muted); }
+  .kpis { display: flex; gap: 36px; margin: 14px 0 16px; flex-wrap: wrap; }
+  .kpi .k { color: var(--muted); font-size: 12px; }
+  .kpi .v { font-size: 15px; font-weight: 600; }
+  .tabs { display: flex; gap: 26px; }
+  .tabs a { padding: 10px 0; color: var(--ink-2); text-decoration: none; border-bottom: 3px solid transparent; }
+  .tabs a.active, .tabs a:hover { color: var(--brand); border-color: var(--brand); }
+
+  /* ---- Sections ----------------------------------------------------- */
+  .content { padding: 20px 28px 40px; display: grid; gap: 20px; }
+  .section { background: var(--card); border-radius: var(--radius); border: 1px solid var(--line);
+    padding: 18px 22px; }
+  .section h2 { font: 400 18px var(--font-head); margin: 0 0 14px; }
+  .section h2 small { font: 12px var(--font); color: var(--muted); margin-left: 8px; }
+
+  /* Wizard progress */
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; }
+  .step { position: relative; text-align: center; padding-top: 4px; }
+  .step::before { content: ""; position: absolute; top: 19px; left: -50%; width: 100%; height: 2px;
+    background: var(--line); z-index: 0; }
+  .step:first-child::before { display: none; }
+  .step.achieved::before { background: var(--positive); }
+  .dot { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%;
+    margin: 0 auto 6px; display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    background: #fff; border: 2px solid var(--line); color: var(--muted); }
+  .step.current .dot { border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 4px var(--brand-tint); }
+  .step.achieved .dot { background: var(--positive); border-color: var(--positive); color: #fff; }
+  .step.missed .dot { background: var(--negative-tint); border-color: var(--negative); color: var(--negative); }
+  .step .lbl { font-size: 12.5px; }
+  .step .st { font-size: 11px; color: var(--muted); }
+
+  /* Form grid */
+  .form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 28px; }
+  .field .k { color: var(--muted); font-size: 12px; }
+  .field .v { min-height: 22px; font-weight: 600; border-bottom: 1px solid var(--line); padding: 2px 0 4px; }
+  .field .v.empty { color: #B5B5B5; font-weight: 400; }
+  .empty-note { color: var(--muted); }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line);
+    padding: 8px 10px; background: #FAFAFA; }
+  td { border-bottom: 1px solid #EFEFEF; padding: 8px 10px; }
+  tr.new td { background: var(--brand-tint); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11.5px;
+    background: #EFEFEF; color: var(--ink-2); }
+
+  /* Log */
+  .log { list-style: none; margin: 0; padding: 0; font-size: 13px; max-height: 220px; overflow: auto; }
+  .log li { padding: 6px 0; border-bottom: 1px dashed #EAEAEA; display: flex; gap: 10px; }
+  .log .ok { color: var(--positive); font-weight: 700; }
+  .log .no { color: var(--negative); font-weight: 700; }
+  .log code { color: var(--muted); font-size: 12px; }
+
+  /* ---- Assistant panel (Joule-like) ---------------------------------- */
+  .as-head { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .as-icon { width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--brand), var(--rose)); }
+  .as-head .t { font-weight: 700; }
+  .as-head .s { color: var(--muted); font-size: 12px; }
+  .msgs { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msgs > * { flex-shrink: 0; }
+  .scen .btn { align-self: flex-start; }
+  .msg { max-width: 88%; padding: 10px 12px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.bot { background: #F3F3F3; border-top-left-radius: 2px; align-self: flex-start; }
+  .msg.user { background: var(--brand); color: #fff; border-top-right-radius: 2px; align-self: flex-end; }
+  .msg.err { background: var(--negative-tint); color: var(--negative); align-self: flex-start; }
+  .typing { color: var(--muted); font-size: 12px; padding: 0 16px 6px; min-height: 18px; }
+  .confirm { border: 1px solid var(--brand); border-radius: 10px; overflow: hidden; align-self: stretch; }
+  .confirm .h { background: var(--brand); color: #fff; padding: 8px 12px; font-weight: 700; }
+  .confirm pre { margin: 0; padding: 10px 12px; font: 12.5px/1.5 var(--font); white-space: pre-wrap; background: #FFFAF7; }
+  .confirm .b { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #F3D9CB; }
+  .btn { border-radius: 4px; padding: 7px 14px; border: 1px solid var(--brand); background: #fff; color: var(--brand); }
+  .btn.primary { background: var(--brand); color: #fff; }
+  .btn.primary:hover { background: var(--brand-dark); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 8px; }
+  .quick button { border: 1px solid var(--brand); color: var(--brand); background: #fff; border-radius: 14px;
+    padding: 3px 12px; font-size: 12.5px; }
+  .quick button:hover { background: var(--brand-tint); }
+  .composer { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .composer input { flex: 1; border: 1px solid #BDBDBD; border-radius: 4px; padding: 9px 10px; font: inherit; }
+  .composer input:focus { outline: 2px solid var(--brand-tint); border-color: var(--brand); }
+
+
+  /* Message strip, cards, links */
+  .strip { border-left: 4px solid var(--tangerine); background: #FFF6E8; padding: 10px 14px;
+    border-radius: 4px; margin-bottom: 14px; }
+  .strip.info { border-color: var(--brand); background: var(--brand-tint); }
+  .strip b { display: block; margin-bottom: 2px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: #fff; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .big { font: 400 24px var(--font-head); color: var(--brand); margin: 4px 0; }
+  .card .small { font-size: 12.5px; color: var(--ink-2); }
+  .links { list-style: none; padding: 0; margin: 0; }
+  .links li { padding: 7px 0; border-bottom: 1px solid #F0F0F0; }
+  .links a { color: var(--brand); text-decoration: none; font-weight: 600; }
+  .links a:hover { text-decoration: underline; }
+  .links span { display: block; color: var(--muted); font-size: 12px; }
+  .scen { display: flex; flex-direction: column; gap: 8px; }
+  .scen h3 { margin: 0; font-size: 14.5px; }
+  .scen h3 em { color: var(--brand); font-style: normal; margin-right: 6px; }
+  .scen pre { margin: 0; background: #F7F7F7; border-radius: 4px; padding: 8px 10px; font-size: 12.5px;
+    white-space: pre-wrap; flex: 1; }
+  .scen .exp { font-size: 12.5px; color: var(--ink-2); }
+  .req th { width: 34%; }
+  .req code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+  p { margin: 0 0 10px; }
+
+  @media (max-width: 980px) {
+    .app { grid-template-columns: 1fr; height: auto; }
+    .assistant { height: 80vh; border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header class="shell">
+  <div class="mark" aria-hidden="true"></div>
+  <span class="title">Material Master</span>
+  <span class="sub">MM01 Agent · SAP S/4HANA</span>
+  <span class="tag poc">PoC</span>
+  <span class="spacer"></span>
+  <span id="modeTag" class="tag poc" title="Gerçek sisteme yazılmaz">Demo SAP</span>
+  <button class="shell-btn" id="newBtn">Yeni oturum</button>
+  <div class="avatar" aria-label="Kullanıcı">👤</div>
+</header>
+
+<div class="app">
+  <main class="page">
+    <section class="op-header">
+      <div class="breadcrumb">Ana sayfa / <b>Malzeme Yönetimi</b> / Yeni Malzeme</div>
+      <div class="op-title">
+        <h1 id="pageTitle">Yeni Malzeme</h1>
+        <span class="status draft" id="statusText">Taslak</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Malzeme türü</div><div class="v" id="kType">–</div></div>
+        <div class="kpi"><div class="k">Mal grubu</div><div class="v" id="kGroup">–</div></div>
+        <div class="kpi"><div class="k">Malzeme numarası</div><div class="v" id="kNumber">–</div></div>
+        <div class="kpi"><div class="k">Sistem</div><div class="v" id="kSystem">Demo SAP (bellek içi)</div></div>
+        <div class="kpi"><div class="k">Çalışma modu</div><div class="v" id="kRun">–</div></div>
+      </div>
+      <nav class="tabs">
+        <a href="#overview" class="active">Genel bakış</a>
+        <a href="#scenarios">Test senaryoları</a>
+        <a href="#progress">Süreç</a>
+        <a href="#draft">Malzeme verisi</a>
+        <a href="#materials">Mevcut malzemeler</a>
+        <a href="#live">Canlı bağlantı</a>
+        <a href="#log">Günlük</a>
+      </nav>
+    </section>
+
+    <div class="content">
+      <section class="section" id="overview">
+        <h2>Genel bakış</h2>
+        <div class="strip">
+          <b>Bu bir demo sistemidir.</b>
+          Gerçek bir SAP sistemine bağlanmaz ve hiçbir yere veri göndermez. Malzemeler örnek verili bir
+          demo SAP'ta tutulur; sayfa yenilendiğinde sıfırlanır.
+        </div>
+        <div class="strip info">
+          <b>Hangi dil modeli (LLM) ile çalışıyor?</b>
+          <span id="llmText">Demo modunda dil modeli kullanılmaz: ajan, kural tabanlı yönlendirmeli bir
+          akışla alanları sırayla sorar ve "Alan: değer" satırlarını okur.</span>
+          Canlı sürümde ajan <b style="display:inline">Claude Opus 5.5</b> ile çalışacak: doğrudan Anthropic API
+          üzerinden ya da SAP Generative AI Hub (SAP AI Core) üzerindeki Claude dağıtımıyla. Bu bağlantılar
+          <span class="tag dev">geliştirme aşamasında</span>.
+        </div>
+        <div class="grid2">
+          <div>
+            <h3 style="margin:4px 0 8px;font-size:15px">Ajanın amacı</h3>
+            <p>Master Data ekibi SAP S/4HANA'da yeni malzemeleri MM01 işlemiyle elle açıyor: kayıt başına
+            ortalama 15 dakika, yılda yaklaşık 1.000 malzeme (~250 saat/yıl). Mükerrer kayıt riski ve hata
+            oranı yüksek.</p>
+            <p>Ajanda kullanıcı yalnızca malzeme türü, mal grubu ve temel bilgileri verir. Ajan:</p>
+            <ul style="margin:0 0 10px;padding-left:18px">
+              <li>mevcut malzemelerle mükerrer kontrol yapar ve benzerleri listeler,</li>
+              <li>malzeme türüne göre (FERT, ROH, HALB, HAWA, DIEN, VERP) yalnızca gerekli alanları sorar,</li>
+              <li>değerleri doğrular, özet gösterir ve onay olmadan hiçbir kayıt oluşturmaz,</li>
+              <li>Türkçe ve İngilizce konuşur.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 style="margin:4px 0 8px;font-size:15px">Belgeler</h3>
+            <ul class="links">
+              <li><a href="https://drive.google.com/file/d/1JZx8eGBWMK8QtrcCs4CKG0eU02O9zicz/view" target="_blank" rel="noopener">Intent dokümanı</a>
+                <span>İş zorluğu, hedefler, kilometre taşları ve öneriler (Google Drive)</span></li>
+              <li><a href="https://drive.google.com/file/d/1EnwoKrpmbbl6fenxOpC3kMeO0XiG5oWu/view" target="_blank" rel="noopener">Ürün gereksinimleri dokümanı (PRD)</a>
+                <span>Ajanın amaçları, gereksinimler GER-01–05, kilometre taşları M1–M5 (Google Drive)</span></li>
+              <li><a href="https://github.com/alibedirhan-source/sap-material-master-agent-mm01/blob/main/docs/material-type-matrix.md" target="_blank" rel="noopener">Malzeme türü matrisi</a>
+                <span>Türlere göre zorunlu / isteğe bağlı alanlar ve SAP alan eşlemesi (GitHub)</span></li>
+              <li><a href="https://github.com/alibedirhan-source/sap-material-master-agent-mm01" target="_blank" rel="noopener">Kaynak kod ve README</a>
+                <span>Mimari, kurulum, testler (GitHub)</span></li>
+            </ul>
+          </div>
+        </div>
+        <h3 style="margin:18px 0 10px;font-size:15px">Ajanın KPI'ları</h3>
+        <div class="cards">
+          <div class="card"><div class="k">Malzeme oluşturma süresi</div><div class="big">15 dk → &lt; 3 dk</div>
+            <div class="small">Bu oturum: <b id="kpiDuration">–</b></div></div>
+          <div class="card"><div class="k">Master Data iş yükü</div><div class="big">~250 → ~50 saat/yıl</div>
+            <div class="small">Yılda ~1.000 malzeme için ~200 saat tasarruf hedefi</div></div>
+          <div class="card"><div class="k">Mükerrer malzeme oranı</div><div class="big">Önemli ölçüde ↓</div>
+            <div class="small">Bu oturumda bulunan benzer kayıt: <b id="kpiDups">–</b></div></div>
+          <div class="card"><div class="k">Veri kalitesi</div><div class="big">%100 doğrulama</div>
+            <div class="small">Zorunlu alan eksikse veya değer geçersizse kayıt açılmaz</div></div>
+        </div>
+      </section>
+
+      <section class="section" id="scenarios">
+        <h2>Test senaryoları <small>"Asistana gönder" yeni bir oturum açar ve metni gönderir</small></h2>
+        <div class="cards" id="scenarioCards" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>
+      </section>
+      <section class="section" id="progress">
+        <h2>Süreç adımları <small>PRD kilometre taşları M1–M5</small></h2>
+        <div class="steps" id="steps"></div>
+      </section>
+
+      <section class="section" id="draft">
+        <h2>Malzeme verisi <small>asistanın topladığı alanlar</small></h2>
+        <div class="form" id="form"></div>
+      </section>
+
+      <section class="section" id="materials">
+        <h2>Mevcut malzemeler <small>demo SAP verisi · mükerrer kontrol bu listede arar</small></h2>
+        <table>
+          <thead><tr><th>Malzeme No</th><th>Açıklama</th><th>Tür</th><th>Mal Grubu</th><th>EAN</th></tr></thead>
+          <tbody id="matBody"></tbody>
+        </table>
+      </section>
+
+      <section class="section" id="live">
+        <h2>Canlı sistem bağlantısı <span class="tag dev" style="vertical-align:middle">geliştirme aşamasında</span></h2>
+        <p>Canlı sürümde ajan SAP S/4HANA'ya <b>API_PRODUCT_SRV</b> (Product Master, OData v2) API'si ile bağlanır.
+        Yalnızca arama (mükerrer kontrol) ve oluşturma yapılır; güncelleme ve silme yoktur. Bağlantı için
+        gerekenler:</p>
+        <table class="req">
+          <tbody>
+            <tr><th>OData servisi</th><td>On-premise: <span class="mono">API_PRODUCT_SRV</span> servisinin
+              <span class="mono">/IWFND/MAINT_SERVICE</span> ile etkinleştirilmesi. S/4HANA Cloud: iletişim düzenlemesi
+              <span class="mono">SAP_COM_0009</span> (Product Integration).</td></tr>
+            <tr><th>Sistem adresi ve mandant</th><td><span class="mono">SAP_BASE_URL</span> (ör. https://s4.sirket.com),
+              <span class="mono">SAP_CLIENT</span> (ör. 100)</td></tr>
+            <tr><th>Kimlik bilgileri</th><td>Teknik kullanıcı: <span class="mono">SAP_USERNAME</span>,
+              <span class="mono">SAP_PASSWORD</span> (veya BTP Destination üzerinden OAuth)</td></tr>
+            <tr><th>Yetkiler</th><td>Malzeme oluşturma ve görüntüleme yetkileri (MM01 / MM03 eşdeğeri) ile ilgili
+              üretim yeri, değerleme alanı ve satış organizasyonu yetkileri</td></tr>
+            <tr><th>Ağ</th><td>On-premise sistem için SAP BTP Destination + Cloud Connector, ya da ajanın çalıştığı
+              sunucudan doğrudan HTTPS erişimi</td></tr>
+            <tr><th>Dil modeli</th><td>Anthropic API: <span class="mono">LLM_PROVIDER=anthropic</span>,
+              <span class="mono">ANTHROPIC_API_KEY</span>, <span class="mono">ANTHROPIC_MODEL=claude-opus-5-5</span><br>
+              veya SAP Generative AI Hub: <span class="mono">LLM_PROVIDER=sap_ai_hub</span>,
+              <span class="mono">AICORE_BASE_URL</span>, <span class="mono">AICORE_AUTH_URL</span>,
+              <span class="mono">AICORE_CLIENT_ID</span>, <span class="mono">AICORE_CLIENT_SECRET</span>,
+              <span class="mono">AICORE_DEPLOYMENT_ID</span>, <span class="mono">AICORE_RESOURCE_GROUP</span></td></tr>
+            <tr><th>Canlıya almadan önce</th><td>Alan adlarının hedef sistemin <span class="mono">$metadata</span>
+              çıktısıyla karşılaştırılması ve test sisteminde deneme</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section" id="log">
+        <h2>Kilometre taşı günlüğü</h2>
+        <ul class="log" id="logList"></ul>
+      </section>
+    </div>
+  </main>
+
+  <aside class="assistant" aria-label="Asistan">
+    <div class="as-head">
+      <div class="as-icon" aria-hidden="true"></div>
+      <div><div class="t">Malzeme Asistanı</div><div class="s">Türkçe / English</div></div>
+    </div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="typing" id="typing"></div>
+    <div class="quick" id="quick"></div>
+    <form class="composer" id="composer">
+      <input id="input" autocomplete="off" placeholder="Mesajınızı yazın…" aria-label="Mesaj">
+      <button class="btn primary" id="sendBtn">Gönder</button>
+    </form>
+  </aside>
+</div>
+
+<script>/*__MM01_ENGINE__*/</script>
+<script>
+const DATA = /*__MM01_DATA__*/null;
+const SERVER = /*__MM01_SERVER__*/false;
+
+// Two interchangeable backends with the same event shape:
+// - server: the Python agent behind `mm01-web` (needed for live connections later)
+// - local: the in-browser PoC engine (works from any hosted copy of this page)
+const backend = SERVER ? {
+  newSession: (previous) => api("/api/session", { previous }),
+  send: (text) => api("/api/message", { session_id: session, text }),
+  confirm: (approved) => api("/api/confirm", { session_id: session, approved }),
+} : (() => {
+  const engine = new MM01.LocalEngine(DATA);
+  const later = (fn) => new Promise((res) => setTimeout(() => res(fn()), 250));
+  return {
+    newSession: () => later(() => engine.newSession()),
+    send: (text) => later(() => engine.send(text)),
+    confirm: (approved) => later(() => engine.answer(approved)),
+  };
+})();
+
+const STEPS = [
+  ["M1", "Temel bilgiler"],
+  ["M2", "Mükerrer kontrol"],
+  ["M3", "Zorunlu alanlar"],
+  ["M4", "SAP'ta oluşturma"],
+  ["M5", "Sonuç"],
+];
+const FIELD_LABELS = {
+  material_type: "Malzeme türü", material_group: "Mal grubu", description: "Kısa metin",
+  description_language: "Açıklama dili", base_unit: "Temel ölçü birimi", industry_sector: "Endüstri sektörü",
+  plant: "Üretim yeri", mrp_type: "MRP tipi", procurement_type: "Temin tipi",
+  purchasing_group: "Satın alma grubu", valuation_class: "Değerleme sınıfı",
+  sales_organization: "Satış organizasyonu", distribution_channel: "Dağıtım kanalı",
+  gross_weight: "Brüt ağırlık (kg)", net_weight: "Net ağırlık (kg)", volume: "Hacim (L)",
+  ean: "EAN / barkod", manufacturer_part_number: "Üretici parça no", storage_conditions: "Depolama koşulu",
+  planned_delivery_days: "Planlı teslim süresi", in_house_production_days: "Üretim süresi",
+  lot_size: "Parti büyüklüğü", sales_unit: "Satış ölçü birimi", min_order_quantity: "Min. sipariş miktarı",
+  delivery_plant: "Teslimat üretim yeri", material_number: "Malzeme numarası",
+};
+const BASE_FIELDS = ["material_type", "material_group", "description", "base_unit", "industry_sector", "plant"];
+
+const $ = (id) => document.getElementById(id);
+let session = null;
+let busy = false;
+let createdNumbers = new Set();
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function addMsg(kind, text) {
+  const m = el("div", "msg " + kind, text);
+  $("msgs").appendChild(m);
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+  return m;
+}
+
+function setQuick(options) {
+  const q = $("quick");
+  q.replaceChildren();
+  options.forEach((o) => {
+    const b = el("button", "", o);
+    b.type = "button";
+    b.onclick = () => send(o);
+    q.appendChild(b);
+  });
+}
+
+function quickFor(text) {
+  const t = text.toLowerCase();
+  if (t.includes("malzeme türü nedir") || t.includes("material type?"))
+    return ["FERT", "ROH", "HALB", "HAWA", "DIEN", "VERP"];
+  if (t.includes("(evet/hayır)")) return ["evet", "hayır"];
+  if (t.includes("(yes/no)")) return ["yes", "no"];
+  if (t.includes("'yeni'")) return ["yeni", "iptal"];
+  if (t.includes("'new'")) return ["new", "cancel"];
+  if (t.includes("'-' yazın") || t.includes("type '-'")) return ["-"];
+  if (t.includes("tipik değer:")) return [text.split("tipik değer:")[1].trim()];
+  if (t.includes("typical for this type:")) return [text.split("Typical for this type:")[1].trim()];
+  return [];
+}
+
+function render(state) {
+  // Steps
+  const steps = $("steps");
+  steps.replaceChildren();
+  const statuses = Object.fromEntries(state.milestones.map((m) => [m.id, m.status]));
+  const current = STEPS.find(([id]) => statuses[id] !== "achieved");
+  STEPS.forEach(([id, label], i) => {
+    const s = statuses[id];
+    const finished = ["use_existing", "cancel"].includes(state.outcome);
+    let cls = "step";
+    if (s === "achieved") cls += " achieved";
+    else if (s === "missed" && (finished || id === "M4")) cls += " missed";
+    else if (current && current[0] === id) cls += " current";
+    const d = el("div", cls);
+    d.appendChild(el("div", "dot", s === "achieved" ? "✓" : String(i + 1)));
+    d.appendChild(el("div", "lbl", label));
+    d.appendChild(el("div", "st", s === "achieved" ? "Tamamlandı" : s === "missed" ? "Eksik" : "Bekliyor"));
+    steps.appendChild(d);
+  });
+
+  // Form
+  const draft = state.draft || {};
+  const keys = [...new Set([...BASE_FIELDS, ...Object.keys(draft)])];
+  const form = $("form");
+  form.replaceChildren();
+  keys.forEach((k) => {
+    const f = el("div", "field");
+    f.appendChild(el("div", "k", FIELD_LABELS[k] || k));
+    f.appendChild(el("div", "v" + (draft[k] ? "" : " empty"), draft[k] || "—"));
+    form.appendChild(f);
+  });
+
+  // Header
+  $("kType").textContent = draft.material_type || "–";
+  $("kGroup").textContent = draft.material_group || "–";
+  $("kNumber").textContent = state.created_material || "–";
+  $("pageTitle").textContent = draft.description || "Yeni Malzeme";
+  const st = $("statusText");
+  if (state.created_material) { st.textContent = "Oluşturuldu"; st.className = "status done"; }
+  else { st.textContent = "Taslak"; st.className = "status draft"; }
+  if (state.live_sap) {
+    $("kSystem").textContent = "S/4HANA (geliştirme aşamasında)";
+    $("modeTag").textContent = "Canlı SAP · geliştirme aşamasında";
+    $("modeTag").className = "tag dev";
+  }
+
+  $("kRun").textContent = SERVER ? "Yerel sunucu (mm01-web)" : "Tarayıcı (kurulum gerektirmez)";
+
+  // Materials
+  if (state.created_material) createdNumbers.add(state.created_material);
+  const body = $("matBody");
+  body.replaceChildren();
+  (state.materials || []).forEach((m) => {
+    const tr = el("tr", createdNumbers.has(m.material_number) ? "new" : "");
+    [m.material_number, m.description, m.material_type, m.material_group, m.ean || ""].forEach((v, i) => {
+      const td = el("td");
+      if (i === 2) td.appendChild(el("span", "chip", v)); else td.textContent = v;
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+  if (!state.materials || !state.materials.length) {
+    const tr = el("tr"); const td = el("td", "empty-note", "Canlı SAP modunda liste gösterilmez.");
+    td.colSpan = 5; tr.appendChild(td); body.appendChild(tr);
+  }
+
+  renderKpis(state);
+
+  // Log
+  const log = $("logList");
+  log.replaceChildren();
+  state.events.slice().reverse().forEach((e) => {
+    const li = el("li");
+    li.appendChild(el("span", e.status === "achieved" ? "ok" : "no", e.milestone + "." + e.status));
+    const detail = Object.entries(e.detail).map(([k, v]) => `${k}=${v}`).join(", ");
+    li.appendChild(el("code", "", detail));
+    log.appendChild(li);
+  });
+  if (!state.events.length) log.appendChild(el("li", "empty-note", "Henüz kayıt yok."));
+}
+
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function setBusy(on) {
+  busy = on;
+  $("sendBtn").disabled = on;
+  $("typing").textContent = on ? "Asistan yazıyor…" : "";
+}
+
+function handle(event) {
+  render(event);
+  if (event.type === "reply") {
+    addMsg("bot", event.text);
+    setQuick(quickFor(event.text));
+  } else if (event.type === "confirm") {
+    showConfirm(event);
+  } else if (event.type === "error") {
+    addMsg("err", "Hata: " + event.text);
+  }
+}
+
+function showConfirm(event) {
+  setQuick([]);
+  const tr = event.language !== "EN";
+  const box = el("div", "confirm");
+  box.appendChild(el("div", "h", tr ? "Onay gerekiyor" : "Confirmation required"));
+  box.appendChild(el("pre", "", event.summary.replace(/^=+\n/gm, "").replace(/\n=+$/g, "")));
+  const b = el("div", "b");
+  const yes = el("button", "btn primary", tr ? "Onayla ve oluştur" : "Confirm and create");
+  const no = el("button", "btn", tr ? "Vazgeç" : "Decline");
+  const answer = async (approved) => {
+    yes.disabled = no.disabled = true;
+    addMsg("user", approved ? (tr ? "Onaylıyorum" : "Confirmed") : (tr ? "Vazgeç" : "Declined"));
+    setBusy(true);
+    try { handle(await backend.confirm(approved)); }
+    catch (e) { addMsg("err", "Hata: " + e.message); }
+    finally { setBusy(false); }
+  };
+  yes.onclick = () => answer(true);
+  no.onclick = () => answer(false);
+  b.append(yes, no);
+  box.appendChild(b);
+  $("msgs").appendChild(box);
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+
+async function send(text) {
+  text = (text || "").trim();
+  if (!text || busy || !session) return;
+  addMsg("user", text);
+  $("input").value = "";
+  setQuick([]);
+  setBusy(true);
+  try { handle(await backend.send(text)); }
+  catch (e) { addMsg("err", "Hata: " + e.message); }
+  finally { setBusy(false); $("input").focus(); }
+}
+
+async function newSession() {
+  const data = await backend.newSession(session);
+  session = data.session_id;
+  createdNumbers = new Set();
+  $("msgs").replaceChildren();
+  render(data);
+  addMsg("bot", "Merhaba! Yeni bir malzeme kaydı açmak için yazmanız yeterli. " +
+    "Bilgileri \"Alan: değer\" satırları halinde de yapıştırabilir ya da soldaki test senaryolarını kullanabilirsiniz.\n" +
+    "Hello! You can also write in English.");
+  setQuick(["Yeni malzeme oluşturmak istiyorum", "I want to create a new material"]);
+}
+
+function renderScenarios() {
+  const box = $("scenarioCards");
+  const list = (DATA && DATA.scenarios) || [];
+  list.forEach((sc) => {
+    const c = el("div", "card scen");
+    const h = el("h3"); h.appendChild(el("em", "", "Senaryo " + sc.id)); h.appendChild(document.createTextNode(sc.title));
+    c.appendChild(h);
+    c.appendChild(el("pre", "", sc.text));
+    c.appendChild(el("div", "exp", "Beklenen: " + sc.expect));
+    const b = el("button", "btn primary", "Asistana gönder");
+    b.type = "button";
+    b.onclick = async () => {
+      if (busy) return;
+      await newSession();
+      send(sc.text);
+    };
+    c.appendChild(b);
+    box.appendChild(c);
+  });
+}
+
+function renderKpis(state) {
+  const ev = state.events || [];
+  const m5 = ev.find((e) => e.milestone === "M5" && e.status === "achieved");
+  const m2 = ev.filter((e) => e.milestone === "M2" && e.status === "achieved").pop();
+  $("kpiDuration").textContent = m5 ? `${m5.detail.duration_seconds} sn (hedef < 180 sn)` : "henüz tamamlanmadı";
+  $("kpiDups").textContent = m2 ? String(m2.detail.duplicates_found) : "–";
+}
+
+$("composer").addEventListener("submit", (e) => { e.preventDefault(); send($("input").value); });
+$("newBtn").addEventListener("click", newSession);
+document.querySelectorAll(".tabs a").forEach((a) => a.addEventListener("click", () => {
+  document.querySelectorAll(".tabs a").forEach((x) => x.classList.remove("active"));
+  a.classList.add("active");
+}));
+renderScenarios();
+newSession().catch((e) => addMsg("err", "Sunucuya bağlanılamadı: " + e.message));
+</script>
+</body>
+</html>
