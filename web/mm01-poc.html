@@ -182,6 +182,32 @@
   .req code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
   p { margin: 0 0 10px; }
 
+
+  /* Pages (hash routes) */
+  .topnav { display: flex; gap: 4px; padding: 0 12px; background: var(--card); border-bottom: 1px solid var(--line);
+    overflow-x: auto; white-space: nowrap; }
+  .topnav a { padding: 11px 12px; color: var(--ink-2); text-decoration: none; border-bottom: 3px solid transparent; flex: none; }
+  .topnav a:hover { color: var(--brand); }
+  .topnav a.on { color: var(--brand); border-color: var(--brand); font-weight: 600; }
+  .brand { display: flex; align-items: center; color: #fff; text-decoration: none; }
+  main { height: calc(100% - var(--shell-h) - 46px); }
+  .view { display: none; height: 100%; overflow: auto; }
+  .view.on { display: block; }
+  .chatview.on { display: flex; justify-content: center; background: var(--bg); padding: 18px; overflow: hidden; }
+  .chatview .assistant { width: 100%; max-width: 920px; height: 100%; border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+  .chatview .msg { max-width: 80%; }
+  .as-head .spacer { flex: 1; }
+  .as-link { color: var(--brand); text-decoration: none; font-size: 13px; font-weight: 600; }
+  .as-link:hover { text-decoration: underline; }
+  .breadcrumb a { color: var(--muted); text-decoration: none; }
+  .breadcrumb a:hover { color: var(--brand); }
+  .op-header { padding-bottom: 14px; }
+  .op-sub { color: var(--muted); margin: 6px 0 0; }
+  .content { max-width: 1240px; }
+  @media (max-width: 600px) { .chatview.on { padding: 0; } .chatview .assistant { border-radius: 0; border: 0; }
+    .shell .sub { display: none; } }
+
   @media (max-width: 980px) {
     .app { grid-template-columns: 1fr; height: auto; }
     .assistant { height: 80vh; border-left: 0; border-top: 1px solid var(--line); }
@@ -190,45 +216,53 @@
 </head>
 <body>
 <header class="shell">
-  <div class="mark" aria-hidden="true"></div>
-  <span class="title">Material Master</span>
+  <a class="brand" href="#asistan"><div class="mark" aria-hidden="true"></div>
+  <span class="title">Material Master</span></a>
   <span class="sub">MM01 Agent · SAP S/4HANA</span>
   <span class="tag poc">PoC</span>
   <span class="spacer"></span>
   <span id="modeTag" class="tag poc" title="Gerçek sisteme yazılmaz">Demo SAP</span>
   <button class="shell-btn" id="newBtn">Yeni oturum</button>
-  <div class="avatar" aria-label="Kullanıcı">👤</div>
 </header>
+<nav class="topnav" aria-label="Sayfalar">
+  <a href="#asistan" data-v="asistan">Asistan</a>
+  <a href="#genel-bakis" data-v="genel-bakis">Genel bakış</a>
+  <a href="#senaryolar" data-v="senaryolar">Test senaryoları</a>
+  <a href="#surec" data-v="surec">Süreç ve veri</a>
+  <a href="#malzemeler" data-v="malzemeler">Mevcut malzemeler</a>
+  <a href="#kpi" data-v="kpi">KPI'lar</a>
+  <a href="#canli-baglanti" data-v="canli-baglanti">Canlı bağlantı</a>
+  <a href="#gunluk" data-v="gunluk">Günlük</a>
+</nav>
 
-<div class="app">
-  <main class="page">
+<main>
+  <div class="view chatview" id="view-asistan">
+  <aside class="assistant" aria-label="Asistan">
+    <div class="as-head">
+      <div class="as-icon" aria-hidden="true"></div>
+      <div><div class="t">Malzeme Asistanı</div><div class="s">Türkçe / English · demo</div></div>
+      <span class="spacer"></span>
+      <a class="as-link" href="#surec" id="stepLink">Süreç: 0/5 adım →</a>
+    </div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="typing" id="typing"></div>
+    <div class="quick" id="quick"></div>
+    <form class="composer" id="composer">
+      <input id="input" autocomplete="off" placeholder="Mesajınızı yazın…" aria-label="Mesaj">
+      <button class="btn primary" id="sendBtn">Gönder</button>
+    </form>
+  </aside>
+  </div>
+
+  <div class="view" id="view-genel-bakis">
     <section class="op-header">
-      <div class="breadcrumb">Ana sayfa / <b>Malzeme Yönetimi</b> / Yeni Malzeme</div>
-      <div class="op-title">
-        <h1 id="pageTitle">Yeni Malzeme</h1>
-        <span class="status draft" id="statusText">Taslak</span>
-      </div>
-      <div class="kpis">
-        <div class="kpi"><div class="k">Malzeme türü</div><div class="v" id="kType">–</div></div>
-        <div class="kpi"><div class="k">Mal grubu</div><div class="v" id="kGroup">–</div></div>
-        <div class="kpi"><div class="k">Malzeme numarası</div><div class="v" id="kNumber">–</div></div>
-        <div class="kpi"><div class="k">Sistem</div><div class="v" id="kSystem">Demo SAP (bellek içi)</div></div>
-        <div class="kpi"><div class="k">Çalışma modu</div><div class="v" id="kRun">–</div></div>
-      </div>
-      <nav class="tabs">
-        <a href="#overview" class="active">Genel bakış</a>
-        <a href="#scenarios">Test senaryoları</a>
-        <a href="#progress">Süreç</a>
-        <a href="#draft">Malzeme verisi</a>
-        <a href="#materials">Mevcut malzemeler</a>
-        <a href="#live">Canlı bağlantı</a>
-        <a href="#log">Günlük</a>
-      </nav>
+      <div class="breadcrumb"><a href="#asistan">Malzeme Asistanı</a> / <b>Genel bakış</b></div>
+      <div class="op-title"><h1>Genel bakış</h1></div>
+      <p class="op-sub">Demo notu, dil modeli, ajanın amacı ve belgeler</p>
     </section>
-
     <div class="content">
-      <section class="section" id="overview">
-        <h2>Genel bakış</h2>
+      <section class="section">
+        
         <div class="strip">
           <b>Bu bir demo sistemidir.</b>
           Gerçek bir SAP sistemine bağlanmaz ve hiçbir yere veri göndermez. Malzemeler örnek verili bir
@@ -270,7 +304,77 @@
             </ul>
           </div>
         </div>
-        <h3 style="margin:18px 0 10px;font-size:15px">Ajanın KPI'ları</h3>
+        
+      </section>
+    </div>
+  </div>
+
+  <div class="view" id="view-senaryolar">
+    <section class="op-header">
+      <div class="breadcrumb"><a href="#asistan">Malzeme Asistanı</a> / <b>Test senaryoları</b></div>
+      <div class="op-title"><h1>Test senaryoları</h1></div>
+      <p class="op-sub">"Asistana gönder" sohbet sayfasını açar, yeni bir oturum başlatır ve metni gönderir.</p>
+    </section>
+    <div class="content">
+      <section class="section">
+        
+        <div class="cards" id="scenarioCards" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="view" id="view-surec">
+    <section class="op-header">
+      <div class="breadcrumb"><a href="#asistan">Malzeme Asistanı</a> / <b>Süreç ve malzeme verisi</b></div>
+      <div class="op-title"><h1>Süreç ve malzeme verisi</h1><span class="status draft" id="statusText">Taslak</span></div>
+      <p class="op-sub">Bu oturumun adımları ve asistanın topladığı alanlar</p>
+    </section>
+    <div class="content">
+      <section class="section">
+      <div class="kpis" style="margin-top:0">
+        <div class="kpi"><div class="k">Malzeme türü</div><div class="v" id="kType">–</div></div>
+        <div class="kpi"><div class="k">Mal grubu</div><div class="v" id="kGroup">–</div></div>
+        <div class="kpi"><div class="k">Malzeme numarası</div><div class="v" id="kNumber">–</div></div>
+        <div class="kpi"><div class="k">Sistem</div><div class="v" id="kSystem">Demo SAP (bellek içi)</div></div>
+        <div class="kpi"><div class="k">Çalışma modu</div><div class="v" id="kRun">–</div></div>
+      </div>
+      </section>
+      <section class="section">
+        <h2>Süreç adımları <small>PRD kilometre taşları M1–M5</small></h2>
+        <div class="steps" id="steps"></div>
+      </section>
+      <section class="section">
+        <h2>Malzeme verisi <small>asistanın topladığı alanlar</small></h2>
+        <div class="form" id="form"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="view" id="view-malzemeler">
+    <section class="op-header">
+      <div class="breadcrumb"><a href="#asistan">Malzeme Asistanı</a> / <b>Mevcut malzemeler</b></div>
+      <div class="op-title"><h1>Mevcut malzemeler</h1></div>
+      <p class="op-sub">Demo SAP verisi. Mükerrer kontrol bu listede arar; bu oturumda oluşturulanlar vurgulanır.</p>
+    </section>
+    <div class="content">
+      <section class="section">
+        
+        <table>
+          <thead><tr><th>Malzeme No</th><th>Açıklama</th><th>Tür</th><th>Mal Grubu</th><th>EAN</th></tr></thead>
+          <tbody id="matBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <div class="view" id="view-kpi">
+    <section class="op-header">
+      <div class="breadcrumb"><a href="#asistan">Malzeme Asistanı</a> / <b>Ajanın KPI'ları</b></div>
+      <div class="op-title"><h1>Ajanın KPI'ları</h1></div>
+      <p class="op-sub">Intent dokümanındaki hedefler ve bu oturumun değerleri</p>
+    </section>
+    <div class="content">
+      <section class="section">
         <div class="cards">
           <div class="card"><div class="k">Malzeme oluşturma süresi</div><div class="big">15 dk → &lt; 3 dk</div>
             <div class="small">Bu oturum: <b id="kpiDuration">–</b></div></div>
@@ -282,31 +386,18 @@
             <div class="small">Zorunlu alan eksikse veya değer geçersizse kayıt açılmaz</div></div>
         </div>
       </section>
+    </div>
+  </div>
 
-      <section class="section" id="scenarios">
-        <h2>Test senaryoları <small>"Asistana gönder" yeni bir oturum açar ve metni gönderir</small></h2>
-        <div class="cards" id="scenarioCards" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>
-      </section>
-      <section class="section" id="progress">
-        <h2>Süreç adımları <small>PRD kilometre taşları M1–M5</small></h2>
-        <div class="steps" id="steps"></div>
-      </section>
-
-      <section class="section" id="draft">
-        <h2>Malzeme verisi <small>asistanın topladığı alanlar</small></h2>
-        <div class="form" id="form"></div>
-      </section>
-
-      <section class="section" id="materials">
-        <h2>Mevcut malzemeler <small>demo SAP verisi · mükerrer kontrol bu listede arar</small></h2>
-        <table>
-          <thead><tr><th>Malzeme No</th><th>Açıklama</th><th>Tür</th><th>Mal Grubu</th><th>EAN</th></tr></thead>
-          <tbody id="matBody"></tbody>
-        </table>
-      </section>
-
-      <section class="section" id="live">
-        <h2>Canlı sistem bağlantısı <span class="tag dev" style="vertical-align:middle">geliştirme aşamasında</span></h2>
+  <div class="view" id="view-canli-baglanti">
+    <section class="op-header">
+      <div class="breadcrumb"><a href="#asistan">Malzeme Asistanı</a> / <b>Canlı sistem bağlantısı</b></div>
+      <div class="op-title"><h1>Canlı sistem bağlantısı</h1><span class="tag dev">geliştirme aşamasında</span></div>
+      <p class="op-sub">Canlı sürümde SAP S/4HANA ve dil modeli bağlantısı için gerekenler</p>
+    </section>
+    <div class="content">
+      <section class="section">
+        
         <p>Canlı sürümde ajan SAP S/4HANA'ya <b>API_PRODUCT_SRV</b> (Product Master, OData v2) API'si ile bağlanır.
         Yalnızca arama (mükerrer kontrol) ve oluşturma yapılır; güncelleme ve silme yoktur. Bağlantı için
         gerekenler:</p>
@@ -334,28 +425,23 @@
           </tbody>
         </table>
       </section>
+    </div>
+  </div>
 
-      <section class="section" id="log">
-        <h2>Kilometre taşı günlüğü</h2>
+  <div class="view" id="view-gunluk">
+    <section class="op-header">
+      <div class="breadcrumb"><a href="#asistan">Malzeme Asistanı</a> / <b>Kilometre taşı günlüğü</b></div>
+      <div class="op-title"><h1>Kilometre taşı günlüğü</h1></div>
+      <p class="op-sub">PRD kilometre taşları M1–M5, gerçek sonuca göre achieved / missed</p>
+    </section>
+    <div class="content">
+      <section class="section">
+        
         <ul class="log" id="logList"></ul>
       </section>
     </div>
-  </main>
-
-  <aside class="assistant" aria-label="Asistan">
-    <div class="as-head">
-      <div class="as-icon" aria-hidden="true"></div>
-      <div><div class="t">Malzeme Asistanı</div><div class="s">Türkçe / English</div></div>
-    </div>
-    <div class="msgs" id="msgs" aria-live="polite"></div>
-    <div class="typing" id="typing"></div>
-    <div class="quick" id="quick"></div>
-    <form class="composer" id="composer">
-      <input id="input" autocomplete="off" placeholder="Mesajınızı yazın…" aria-label="Mesaj">
-      <button class="btn primary" id="sendBtn">Gönder</button>
-    </form>
-  </aside>
-</div>
+  </div>
+</main>
 
 <script>/*
  * Browser-only PoC engine. Mirrors the Python offline flow (offline.py) and
@@ -951,7 +1037,6 @@ function render(state) {
   $("kType").textContent = draft.material_type || "–";
   $("kGroup").textContent = draft.material_group || "–";
   $("kNumber").textContent = state.created_material || "–";
-  $("pageTitle").textContent = draft.description || "Yeni Malzeme";
   const st = $("statusText");
   if (state.created_material) { st.textContent = "Oluşturuldu"; st.className = "status done"; }
   else { st.textContent = "Taslak"; st.className = "status draft"; }
@@ -982,6 +1067,8 @@ function render(state) {
   }
 
   renderKpis(state);
+  const doneSteps = state.milestones.filter((m) => m.status === "achieved").length;
+  $("stepLink").textContent = `Süreç: ${doneSteps}/5 adım →`;
 
   // Log
   const log = $("logList");
@@ -1066,7 +1153,7 @@ async function newSession() {
   $("msgs").replaceChildren();
   render(data);
   addMsg("bot", "Merhaba! Yeni bir malzeme kaydı açmak için yazmanız yeterli. " +
-    "Bilgileri \"Alan: değer\" satırları halinde de yapıştırabilir ya da soldaki test senaryolarını kullanabilirsiniz.\n" +
+    "Bilgileri \"Alan: değer\" satırları halinde de yapıştırabilir ya da üstteki Test senaryoları sayfasını kullanabilirsiniz.\n" +
     "Hello! You can also write in English.");
   setQuick(["Yeni malzeme oluşturmak istiyorum", "I want to create a new material"]);
 }
@@ -1084,6 +1171,7 @@ function renderScenarios() {
     b.type = "button";
     b.onclick = async () => {
       if (busy) return;
+      location.hash = "asistan";
       await newSession();
       send(sc.text);
     };
@@ -1102,10 +1190,15 @@ function renderKpis(state) {
 
 $("composer").addEventListener("submit", (e) => { e.preventDefault(); send($("input").value); });
 $("newBtn").addEventListener("click", newSession);
-document.querySelectorAll(".tabs a").forEach((a) => a.addEventListener("click", () => {
-  document.querySelectorAll(".tabs a").forEach((x) => x.classList.remove("active"));
-  a.classList.add("active");
-}));
+const VIEWS = ["asistan", "genel-bakis", "senaryolar", "surec", "malzemeler", "kpi", "canli-baglanti", "gunluk"];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "asistan";
+  VIEWS.forEach((x) => $("view-" + x).classList.toggle("on", x === v));
+  document.querySelectorAll(".topnav a").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
+  if (v === "asistan") $("input").focus();
+}
+window.addEventListener("hashchange", route);
+route();
 renderScenarios();
 newSession().catch((e) => addMsg("err", "Sunucuya bağlanılamadı: " + e.message));
 </script>
