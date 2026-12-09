@@ -1,4 +1,9 @@
-"""Terminal chat: ``mm01-agent`` (add ``--mock`` to run without SAP)."""
+"""Terminal chat: ``mm01-agent``.
+
+PoC defaults: offline guided conversation + in-memory SAP, no network.
+``--live-sap`` and ``LLM_PROVIDER=anthropic|sap_ai_hub`` switch on the real
+connections, which are UNDER DEVELOPMENT.
+"""
 
 from __future__ import annotations
 
@@ -34,14 +39,16 @@ def terminal_confirm(summary: str, language: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="SAP material master (MM01) agent")
-    parser.add_argument("--mock", action="store_true",
-                        help="use an in-memory SAP with sample data instead of a real system")
+    parser.add_argument("--live-sap", action="store_true",
+                        help="UNDER DEVELOPMENT: connect to a real S/4HANA via API_PRODUCT_SRV "
+                             "instead of the in-memory demo SAP")
     parser.add_argument("--milestone-log", metavar="FILE",
                         help="append milestone events as JSON lines to FILE")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
+                        stream=sys.stderr,
                         format="%(levelname)s %(name)s: %(message)s")
     milestone_logger = logging.getLogger("mm01_agent.milestones")
     if not args.verbose:
@@ -53,15 +60,15 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         llm = build_llm()
-        sap = build_sap_client(mock=args.mock)
+        sap = build_sap_client(live=args.live_sap)
     except ConfigError as exc:
         print(f"Configuration error: {exc}", file=sys.stderr)
         return 2
 
     agent = MaterialAgent(llm, sap, terminal_confirm)
-    print("MM01 agent. Türkçe ya da English yazabilirsiniz. Çıkış / quit: Ctrl+D")
-    if args.mock:
-        print("(mock SAP: sample data, nothing is written to a real system)")
+    print("MM01 agent (PoC). Türkçe ya da English yazabilirsiniz. Çıkış / quit: Ctrl+D")
+    if not args.live_sap:
+        print("(PoC: demo SAP with sample data, nothing is written to a real system)")
     try:
         while True:
             try:

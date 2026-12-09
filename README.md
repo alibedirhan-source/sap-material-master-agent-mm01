@@ -7,23 +7,35 @@ malzemeyi `API_PRODUCT_SRV` üzerinden oluşturur.
 
 *A bilingual (TR/EN) conversational agent that creates SAP material master records. English summary at the end.*
 
+> **PoC durumu:** Varsayılan olarak hiçbir dış sisteme bağlanmaz. Sohbet, API anahtarı
+> gerektirmeyen çevrimdışı yönlendirmeli bir akışla (`LLM_PROVIDER=offline`) yürür; SAP yerine
+> örnek verili bellek içi bir sahte sistem kullanılır.
+>
+> 🚧 **Geliştirme aşamasında (under development):** Gerçek SAP S/4HANA bağlantısı
+> (`--live-sap`), Anthropic API (`LLM_PROVIDER=anthropic`) ve SAP Generative AI Hub
+> (`LLM_PROVIDER=sap_ai_hub`). Kodları ve birim testleri var, ancak canlı sistemlerle henüz
+> test edilmedi. Açıldıklarında program bir uyarı yazar.
+
 ## Mimari
 
 ```
 kullanıcı ── CLI (cli.py)
               │
               ▼
-        MaterialAgent (agent.py) ── LLM backend (llm.py)
-              │                      ├─ Anthropic API (varsayılan)
-              │                      └─ SAP Generative AI Hub (AI Core)
+        MaterialAgent (agent.py) ── LLM backend
+              │                      ├─ offline.py: çevrimdışı yönlendirmeli akış (PoC varsayılanı)
+              │                      ├─ llm.py: Anthropic API            🚧 geliştirme aşamasında
+              │                      └─ llm.py: SAP Generative AI Hub    🚧 geliştirme aşamasında
               ├─ material_types.py   malzeme türü matrisi + doğrulama
               ├─ duplicates.py       mükerrer kontrol
               ├─ milestones.py       M1–M5 logları (+ OpenTelemetry)
-              └─ sap_client.py       API_PRODUCT_SRV (OData v2): yalnızca okuma + oluşturma
+              └─ sap_client.py       sahte SAP (PoC varsayılanı)
+                                     API_PRODUCT_SRV OData v2, okuma + oluşturma 🚧 geliştirme aşamasında
 ```
 
-Önceki sürümdeki LangGraph, A2A ve MCP katmanları yok. Ajan döngüsü, modelin araç çağrılarını
-çalıştıran kısa bir Python döngüsüdür.
+Önceki sürümdeki LangGraph, A2A ve MCP katmanları yok. Ajan döngüsü, araç çağrılarını
+çalıştıran kısa bir Python döngüsüdür. Çevrimdışı akış da aynı araçları çağırdığı için onay
+kapısı, mükerrer kontrol, doğrulama ve kilometre taşı logları PoC'de de gerçekte olduğu gibi çalışır.
 
 ### Kodda zorunlu tutulan kurallar
 
@@ -64,16 +76,21 @@ pip install -e ".[dev]"
 cp .env.example .env   # değerleri doldurun ve ortamınıza yükleyin
 ```
 
-Anthropic API için: `ant auth login` (veya `ANTHROPIC_API_KEY`).
-SAP AI Hub için: `LLM_PROVIDER=sap_ai_hub` ve AI Core servis anahtarındaki değerler
-(`AICORE_*`). AI Core'da bir Anthropic Claude modeli deploy edilmiş olmalı.
+PoC için başka ayar gerekmez.
+
+🚧 Geliştirme aşamasındaki bağlantılar için:
+- Anthropic API: `LLM_PROVIDER=anthropic` ve `ant auth login` (veya `ANTHROPIC_API_KEY`).
+- SAP AI Hub: `LLM_PROVIDER=sap_ai_hub` ve AI Core servis anahtarındaki değerler (`AICORE_*`).
+  AI Core'da bir Anthropic Claude modeli deploy edilmiş olmalı.
+- Gerçek SAP: `--live-sap` ve `SAP_BASE_URL`, `SAP_USERNAME`, `SAP_PASSWORD`, `SAP_CLIENT`.
 
 ## Çalıştırma
 
 ```bash
-mm01-agent --mock        # sahte SAP ile (örnek verili, gerçek sisteme yazmaz)
-mm01-agent               # SAP_BASE_URL, SAP_USERNAME, SAP_PASSWORD, SAP_CLIENT ile
+mm01-agent                                 # PoC: çevrimdışı akış + sahte SAP
 mm01-agent -v --milestone-log milestones.jsonl
+LLM_PROVIDER=anthropic mm01-agent           # 🚧 Claude ile serbest sohbet (sahte SAP)
+mm01-agent --live-sap                       # 🚧 gerçek S/4HANA
 ```
 
 ## Test
@@ -84,9 +101,9 @@ ruff check .
 ```
 
 Testler API anahtarı veya SAP sistemi gerektirmez: SAP için bellek içi sahte istemci ve
-`httpx.MockTransport`, LLM için senaryolu sahte bir backend kullanılır.
+`httpx.MockTransport`, LLM için senaryolu sahte bir backend ve çevrimdışı akış kullanılır.
 
-## Canlıya almadan önce
+## Canlıya almadan önce (🚧 geliştirme aşamasındaki kısımlar)
 
 - Hedef sistemin `$metadata` çıktısıyla alan adlarını karşılaştırın (özellikle
   `to_ProductSupplyPlanning`, `to_ProductStorage` ve `to_SalesDelivery`).
@@ -100,10 +117,12 @@ Testler API anahtarı veya SAP sistemi gerektirmez: SAP için bellek içi sahte 
 
 ## English summary
 
-- `mm01-agent --mock` runs the agent against an in-memory SAP with sample data.
-- LLM: Anthropic API by default (`claude-opus-5-5`, server-side refusal fallback on),
-  or SAP Generative AI Hub with `LLM_PROVIDER=sap_ai_hub`.
-- SAP: `API_PRODUCT_SRV` OData v2, search + create only (no update/delete).
+- **PoC:** `mm01-agent` runs fully offline by default: a rule-based guided conversation
+  (no API key) against an in-memory SAP with sample data.
+- 🚧 **Under development** (implemented and unit-tested, not tested against live systems):
+  Anthropic API (`LLM_PROVIDER=anthropic`, `claude-opus-5-5` with server-side refusal fallback),
+  SAP Generative AI Hub (`LLM_PROVIDER=sap_ai_hub`), and real S/4HANA via `API_PRODUCT_SRV`
+  OData v2 (`--live-sap`, search + create only, no update/delete).
 - The confirmation gate, duplicate-check-before-create rule and field validation are enforced
   in code. Milestones M1–M5 are logged from real outcomes, with `missed` and a reason for
   every step that was not reached.

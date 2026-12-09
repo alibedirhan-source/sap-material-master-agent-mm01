@@ -6,7 +6,9 @@ delete are deliberately not implemented, matching the PRD scope.
 Two implementations share the :class:`ProductClient` protocol:
 
 * :class:`ODataProductClient` talks HTTP to a real S/4HANA system.
-* :class:`InMemoryProductClient` is a fake for demos and tests.
+  UNDER DEVELOPMENT: not yet tested against a live system; only used with
+  ``--live-sap``.
+* :class:`InMemoryProductClient` is a fake for demos and tests (PoC default).
 """
 
 from __future__ import annotations

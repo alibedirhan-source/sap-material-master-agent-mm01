@@ -1,5 +1,9 @@
 """LLM backends.
 
+UNDER DEVELOPMENT: both backends below are unit-tested against fakes but not
+yet against the live services. The PoC default is the offline guided backend
+in :mod:`mm01_agent.offline`.
+
 The agent loop only needs one call: "given system prompt, messages and tools,
 return the next assistant turn". Both backends speak the Anthropic Messages
 format, so the conversation history is a plain list of dicts and the loop does
