@@ -326,4 +326,6 @@ def demo_products() -> list[ProductSummary]:
         ProductSummary("30000001", "Santrifüj Pompa 5kW", "FERT", "PMP01",
                        manufacturer_part_number="CP-5000"),
         ProductSummary("50000001", "Karton Koli 40x30x20", "VERP", "PACK"),
+        ProductSummary("30000002", "Çelik Levha 2mm Galvanizli", "FERT", "001"),
+        ProductSummary("10000003", "Celik Levha 2 mm", "ROH", "001"),
     ]
